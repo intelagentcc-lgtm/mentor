@@ -14,6 +14,8 @@ import tempfile
 from urllib.parse import parse_qs, urlsplit
 import zipfile
 
+from chat_memory import index_turn, initialize_topics, recall
+
 ROOT = Path(__file__).resolve().parent
 SCOPES = {"student", "maya", "alex"}
 FIELDS = set("""name grade goal grades activities school hours budget target
@@ -27,6 +29,7 @@ BATCH_LIMIT = 100
 @contextmanager
 def database(path):
     connection = sqlite3.connect(path)
+    connection.execute("PRAGMA foreign_keys = ON")
     connection.row_factory = sqlite3.Row
     try:
         with connection:
@@ -55,6 +58,7 @@ def initialize(path):
                 exchange TEXT NOT NULL
             );
         """)
+        initialize_topics(db)
 
 
 def validate_entry(entry):
@@ -177,6 +181,8 @@ class Handler(SimpleHTTPRequestHandler):
         url = urlsplit(self.path)
         params = parse_qs(url.query)
         try:
+            if url.path == "/api/chat/context" and self.command == "POST":
+                return self.chat_context()
             if url.path == "/api/chat":
                 return self.chat_history()
             if url.path == "/api/profile/import" and self.command == "POST":
@@ -206,6 +212,25 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception:
             self.reply(HTTPStatus.BAD_REQUEST, {"error": "Could not process the file or request."})
 
+    def chat_context(self):
+        if self.headers.get_content_type() != "application/json":
+            raise ValueError("Expected a JSON request.")
+        payload = json.loads(self.contents(512 * 1024))
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid chat context request.")
+        questions = payload.get("questions")
+        project_id = payload.get("projectId", "")
+        session_id = payload.get("sessionId", "")
+        if (not isinstance(questions, list) or not 1 <= len(questions) <= 5000
+                or any(not isinstance(question, str) or not question.strip() for question in questions)
+                or sum(map(len, questions)) > 5000
+                or any(not isinstance(value, str) or len(value) > 5000 for value in (project_id, session_id))):
+            raise ValueError("Invalid chat context request.")
+        with database(self.server.profile_path) as db:
+            db.execute("BEGIN")
+            turns = recall(db, questions, project_id, session_id)
+        return self.reply(HTTPStatus.OK, {"turns": turns})
+
     def chat_history(self):
         if self.command == "POST":
             if self.headers.get_content_type() != "application/json":
@@ -233,8 +258,13 @@ class Handler(SimpleHTTPRequestHandler):
                 fingerprint = hashlib.sha256(serialized.encode()).hexdigest()
                 rows.append((fingerprint, exchange["recordedAt"] or None, serialized))
             with database(self.server.profile_path) as db:
-                db.executemany("INSERT INTO chat_turns(fingerprint, recorded_at, exchange) VALUES (?, ?, ?) "
-                               "ON CONFLICT(fingerprint) DO NOTHING", rows)
+                for row in rows:
+                    inserted = db.execute(
+                        "INSERT INTO chat_turns(fingerprint, recorded_at, exchange) VALUES (?, ?, ?) "
+                        "ON CONFLICT(fingerprint) DO NOTHING", row
+                    )
+                    if inserted.rowcount:
+                        index_turn(db, inserted.lastrowid, json.loads(row[2]))
         elif self.command == "DELETE":
             with database(self.server.profile_path) as db:
                 db.execute("DELETE FROM chat_turns")
