@@ -54,7 +54,7 @@ const ProfileEntries = (() => {
             <div class="entry-import">
               <label for="entry-file">Import text from a file</label>
               <input id="entry-file" type="file" accept="${accept}" />
-              <p>Choose a field before saving. Review the extracted text and put each item on its own line.</p>
+              <p>Choose a field before importing. Keep only information for that field, one item per line.</p>
             </div>
             <div class="entry-actions">
               <button class="entry-primary" type="submit">Add entry</button>
@@ -78,6 +78,7 @@ const ProfileEntries = (() => {
         const list = root.querySelector(".entry-list");
         let entryId = null;
         let importing = false;
+        let importedJsonField = "";
         let busy = true;
 
         for (const [key, label] of Object.entries(fields)) {
@@ -96,6 +97,7 @@ const ProfileEntries = (() => {
         function prepare(label, text, id = null) {
           entryId = id;
           importing = false;
+          importedJsonField = "";
           if (label) field.value = label;
           syncCourseHint();
           value.value = text;
@@ -175,10 +177,13 @@ const ProfileEntries = (() => {
           run(async () => {
             status.textContent = "Reading file…";
             const extension = selected.name.match(/\.[a-z0-9]+$/i)?.[0] || "";
-            const result = await request(`/api/profile/import?name=upload${encodeURIComponent(extension)}`, {
+            const importField = field.value;
+            const query = new URLSearchParams({ name: `upload${extension}`, field: importField });
+            const result = await request(`/api/profile/import?${query}`, {
               method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: selected,
             });
             importing = true;
+            importedJsonField = extension.toLowerCase() === ".json" ? importField : "";
             value.value = result.text;
             save.textContent = "Save imported entries";
             status.textContent = result.truncated ? "Preview limited to the first 40,000 characters. Review before saving." :
@@ -189,6 +194,9 @@ const ProfileEntries = (() => {
           event.preventDefault();
           event.stopPropagation();
           run(async () => {
+            if (importedJsonField && field.value !== importedJsonField) {
+              throw new Error("Select the original profile field or import the JSON file again for this field.");
+            }
             const values = (importing ? value.value.split(/\r?\n/) : [value.value]).map((text) => text.trim()).filter(Boolean);
             if (!values.length || values.length > 100 || values.some((text) => text.length > 4000)) {
               throw new Error("Enter 1–100 items, up to 4,000 characters per item. Review or split longer imports before saving.");

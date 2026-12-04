@@ -84,12 +84,12 @@ def native_text(payload, suffix):
         return result.stdout.decode("utf-8")
 
 
-def extract_text(filename, payload):
+def extract_text(filename, payload, field=""):
     suffix = Path(filename).suffix.lower()
     if suffix in {".txt", ".md", ".csv", ".tsv"}:
         return payload.decode("utf-8-sig")
     if suffix == ".json":
-        return json_text(payload)
+        return json_text(payload, field)
     if suffix in {".pdf", ".png", ".jpg", ".jpeg", ".heic", ".tif", ".tiff", ".bmp", ".webp", ".doc"}:
         return native_text(payload, suffix)
     if suffix in {".xlsx", ".docx"}:
@@ -121,22 +121,33 @@ def extract_text(filename, payload):
     raise ValueError("Choose a supported text, Word, Excel, PDF, or image file.")
 
 
-def json_text(payload):
+def json_text(payload, field):
     try:
         data = json.loads(payload.decode("utf-8-sig"))
     except json.JSONDecodeError as error:
         raise ValueError(f"Invalid JSON at line {error.lineno}, column {error.colno}.") from error
 
-    def preview(value):
-        if isinstance(value, str) and "\r" not in value and "\n" not in value:
-            return value
-        return json.dumps(value, ensure_ascii=True, allow_nan=False)
-
     if isinstance(data, dict):
-        return "\n".join(f"{preview(key)}: {preview(value)}" for key, value in data.items())
-    if isinstance(data, list):
-        return "\n".join(preview(value) for value in data)
-    return preview(data)
+        if field not in FIELDS:
+            raise ValueError("Choose a profile field before importing a JSON object.")
+        if isinstance(data.get("myProfile"), dict):
+            data = data["myProfile"]
+        if isinstance(data.get("entries"), dict):
+            data = data["entries"]
+        if field not in data:
+            available = ", ".join(sorted(FIELDS.intersection(data)))
+            hint = f" Available fields: {available}." if available else ""
+            raise ValueError(f"The JSON file has no value for the selected field.{hint}")
+        data = data[field]
+
+    values = data if isinstance(data, list) else [data]
+    lines = []
+    for value in values:
+        if isinstance(value, str):
+            lines.extend(line.strip() for line in value.splitlines() if line.strip())
+        elif type(value) in (int, float):
+            lines.append(json.dumps(value, allow_nan=False))
+    return "\n".join(lines)
 
 
 def spreadsheet_text(sheets):
@@ -208,7 +219,9 @@ class Handler(SimpleHTTPRequestHandler):
             if url.path == "/api/profile/import" and self.command == "POST":
                 if self.headers.get("Content-Type") != "application/octet-stream":
                     raise ValueError("Invalid upload request.")
-                text = extract_text(params.get("name", [""])[0], self.contents(FILE_LIMIT)).strip()
+                text = extract_text(
+                    params.get("name", [""])[0], self.contents(FILE_LIMIT), params.get("field", [""])[0]
+                ).strip()
                 if not text:
                     raise ValueError("No readable text was found.")
                 return self.reply(HTTPStatus.OK, {"text": text[:40000], "truncated": len(text) > 40000})
