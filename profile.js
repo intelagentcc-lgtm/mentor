@@ -54,7 +54,7 @@ const ProfileEntries = (() => {
             <div class="entry-import">
               <label for="entry-file">Import text from a file</label>
               <input id="entry-file" type="file" accept="${accept}" />
-              <p>Choose a field before importing. Keep only information for that field, one item per line.</p>
+              <p>JSON profiles fill matching fields. For other imports, choose a field and keep one item per line.</p>
             </div>
             <div class="entry-actions">
               <button class="entry-primary" type="submit">Add entry</button>
@@ -70,7 +70,7 @@ const ProfileEntries = (() => {
         const file = root.querySelector("#entry-file");
         const courseFormat = root.querySelector("#course-entry-format");
         const isCourseField = () => scope === "student" && field.value === "courses";
-        const syncCourseHint = () => { courseFormat.hidden = !isCourseField(); };
+        const syncCourseHint = () => { courseFormat.hidden = Boolean(importedProfile) || !isCourseField(); };
         const importControls = root.querySelector(".entry-import");
         const save = form.querySelector("[type=submit]");
         const cancel = root.querySelector(".entry-cancel");
@@ -78,7 +78,7 @@ const ProfileEntries = (() => {
         const list = root.querySelector(".entry-list");
         let entryId = null;
         let importing = false;
-        let importedJsonField = "";
+        let importedProfile = null;
         let busy = true;
 
         for (const [key, label] of Object.entries(fields)) {
@@ -97,7 +97,8 @@ const ProfileEntries = (() => {
         function prepare(label, text, id = null) {
           entryId = id;
           importing = false;
-          importedJsonField = "";
+          importedProfile = null;
+          value.readOnly = false;
           if (label) field.value = label;
           syncCourseHint();
           value.value = text;
@@ -177,14 +178,22 @@ const ProfileEntries = (() => {
           run(async () => {
             status.textContent = "Reading file…";
             const extension = selected.name.match(/\.[a-z0-9]+$/i)?.[0] || "";
-            const importField = field.value;
-            const query = new URLSearchParams({ name: `upload${extension}`, field: importField });
+            const query = new URLSearchParams({ name: `upload${extension}` });
             const result = await request(`/api/profile/import?${query}`, {
               method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: selected,
             });
+            const profileEntries = result.entries?.filter((entry) => Object.hasOwn(fields, entry.field));
+            if (profileEntries && !profileEntries.length) {
+              throw new Error("No supported fields were found for this profile.");
+            }
+            importedProfile = profileEntries || null;
             importing = true;
-            importedJsonField = extension.toLowerCase() === ".json" ? importField : "";
-            value.value = result.text;
+            value.readOnly = Boolean(importedProfile);
+            cancel.hidden = false;
+            syncCourseHint();
+            value.value = importedProfile
+              ? importedProfile.map(({ field, value }) => `${fields[field]} — ${value}`).join("\n")
+              : result.text;
             save.textContent = "Save imported entries";
             status.textContent = result.truncated ? "Preview limited to the first 40,000 characters. Review before saving." :
               "Review the extracted text before saving.";
@@ -194,28 +203,40 @@ const ProfileEntries = (() => {
           event.preventDefault();
           event.stopPropagation();
           run(async () => {
-            if (importedJsonField && field.value !== importedJsonField) {
-              throw new Error("Select the original profile field or import the JSON file again for this field.");
-            }
             const values = (importing ? value.value.split(/\r?\n/) : [value.value]).map((text) => text.trim()).filter(Boolean);
-            if (!values.length || values.length > 100 || values.some((text) => text.length > 4000)) {
+            const pending = importedProfile || values.map((text) => ({ field: field.value, value: text }));
+            if (!pending.length || pending.length > 100 || pending.some((entry) => entry.value.length > 4000)) {
               throw new Error("Enter 1–100 items, up to 4,000 characters per item. Review or split longer imports before saving.");
             }
-            const batch = values.map((text) => {
-              if (!isCourseField()) return { field: field.value, value: text };
-              const parts = text.split("|").map((part) => part.trim());
+            let batch = pending.map((entry) => {
+              if (scope !== "student" || entry.field !== "courses") return entry;
+              const parts = entry.value.split("|").map((part) => part.trim());
               if (parts.length !== 3 || !/^Grade\s+(?:[1-9]|1[0-2])$/i.test(parts[0]) || !parts[1] || !parts[2]) {
                 throw new Error("Enter each class as Grade 10 | Geometry | A-. Use In progress when a grade is pending.");
               }
-              return { field: field.value, value: parts.join(" | ") };
+              return { field: entry.field, value: parts.join(" | ") };
             });
+            if (importedProfile) {
+              const seen = new Set(entries.map(({ field, value }) => JSON.stringify([field, value])));
+              batch = batch.filter(({ field, value }) => {
+                const key = JSON.stringify([field, value]);
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              });
+              if (!batch.length) {
+                prepare(null, "");
+                status.textContent = "These entries are already saved.";
+                return;
+              }
+            }
             const result = entryId
               ? await request(`${endpoint}&id=${entryId}`, json("PUT", batch[0]))
               : await request(endpoint, json("POST", { entries: batch }));
             update(result);
             render();
             prepare(null, "");
-            status.textContent = values.length === 1 ? "Entry saved." : `${values.length} entries saved.`;
+            status.textContent = batch.length === 1 ? "Entry saved." : `${batch.length} entries saved.`;
           }).then(() => value.focus());
         };
         setBusy(true);

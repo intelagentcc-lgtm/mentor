@@ -76,9 +76,10 @@ Ollama installation blocks the page's origin, allow `http://localhost:4173` in i
   in the selected field when saved. Check OCR results and spreadsheet values first.
 - Supported files include PDF, common image formats (including JPEG, PNG, and HEIC),
   Excel (.xlsx, .xls), Word (.docx, .doc), JSON (.json), and UTF-8 text (.txt, .md, .csv, .tsv).
-  Select the profile field before uploading JSON. A JSON object imports only
-  that field (for example, `courses` or `interests`). Text and numbers in a
-  JSON array preview as separate entries. Nested objects are skipped.
+  A JSON profile previews values under their matching fields, such as
+  `courses` and `interests`, before saving. Mentor also reads profile entries
+  under `myProfile.entries` in the test fixtures. For a JSON list of text or
+  numbers, choose the field to save those items under.
   PDF and image extraction uses local Apple frameworks through the Swift
   command-line tools. Run `xcode-select --install` if those tools are missing.
 - The default database is `~/Library/Application Support/College Mentor/profiles.sqlite3`.
