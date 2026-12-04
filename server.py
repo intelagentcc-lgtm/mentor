@@ -14,7 +14,7 @@ import tempfile
 from urllib.parse import parse_qs, urlsplit
 import zipfile
 
-from chat_memory import index_turn, initialize_topics, recall
+from chat_memory import history_page, index_turn, initialize_topics, recall
 
 ROOT = Path(__file__).resolve().parent
 SCOPES = {"student", "maya", "alex"}
@@ -229,7 +229,7 @@ class Handler(SimpleHTTPRequestHandler):
             if url.path == "/api/chat/context" and self.command == "POST":
                 return self.chat_context()
             if url.path == "/api/chat":
-                return self.chat_history()
+                return self.chat_history(params)
             if url.path == "/api/profile/import" and self.command == "POST":
                 if self.headers.get("Content-Type") != "application/octet-stream":
                     raise ValueError("Invalid upload request.")
@@ -274,7 +274,7 @@ class Handler(SimpleHTTPRequestHandler):
             turns = recall(db, questions, project_id, session_id)
         return self.reply(HTTPStatus.OK, {"turns": turns})
 
-    def chat_history(self):
+    def chat_history(self, params):
         if self.command == "POST":
             if self.headers.get_content_type() != "application/json":
                 raise ValueError("Expected a JSON request.")
@@ -312,10 +312,14 @@ class Handler(SimpleHTTPRequestHandler):
             with database(self.server.profile_path) as db:
                 db.execute("DELETE FROM chat_turns")
         elif self.command == "GET":
+            project_id = params.get("projectId", [""])[0]
+            before = int(params["before"][0]) if "before" in params else None
+            if len(project_id) > 5000 or (before is not None and not 0 < before < 2**63):
+                raise ValueError("Invalid chat history request.")
             with database(self.server.profile_path) as db:
-                turns = [json.loads(row["exchange"]) for row in
-                         db.execute("SELECT exchange FROM chat_turns ORDER BY recorded_at, id")]
-            return self.reply(HTTPStatus.OK, {"turns": turns})
+                db.execute("BEGIN")
+                page = history_page(db, project_id, before)
+            return self.reply(HTTPStatus.OK, page)
         else:
             return self.reply(HTTPStatus.METHOD_NOT_ALLOWED, {"error": "Unsupported chat request."})
         self.reply(HTTPStatus.OK, {})

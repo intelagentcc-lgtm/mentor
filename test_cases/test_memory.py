@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from chat_memory import index_turn, recall
+from chat_memory import history_page, index_turn, recall
 from server import database, initialize
 
 
@@ -13,6 +13,32 @@ FIXTURES = Path(__file__).resolve().parent
 
 
 class MemoryFixtures(unittest.TestCase):
+    def test_history_pages_keep_older_turns_available_for_recall(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mentor.sqlite3"
+            initialize(path)
+            with database(path) as db:
+                for number in range(31):
+                    text = "Photosynthesis" if number == 0 else f"Geometry problem {number}"
+                    project = "science" if number < 29 else "other"
+                    outcome = "screened" if number == 28 else "answered"
+                    turn = dict(student=text, mentor="Try an example.", projectId=project, outcome=outcome)
+                    # Legacy turns can lack timestamps, and newer ones can share a timestamp.
+                    date = None if number < 3 else "2026-12-04T18:00:00.000+00:00"
+                    row = db.execute("INSERT INTO chat_turns(fingerprint, recorded_at, exchange) VALUES (?, ?, ?)",
+                                     (str(number), date, json.dumps(turn)))
+                    index_turn(db, row.lastrowid, turn)
+
+                latest = history_page(db, "science")
+                older = history_page(db, "science", latest["before"])
+                self.assertEqual(len(latest["turns"]), 25)
+                self.assertEqual([turn["student"] for turn in older["turns"]],
+                                 ["Photosynthesis", "Geometry problem 1", "Geometry problem 2"])
+                self.assertIsNone(older["before"])
+                self.assertTrue(history_page(db, "empty")["hasHistory"])
+                self.assertEqual(recall(db, ["How do plants make food?"], "science", "")[0]["student"],
+                                 "Photosynthesis")
+
     def test_fixture_pairs_and_sqlite_recall(self):
         cases = sorted(FIXTURES.glob("*.json"))
         self.assertTrue(cases)

@@ -69,6 +69,12 @@ The browser connects directly to Ollama's local API at `localhost:11434`. If you
 Ollama installation blocks the page's origin, allow `http://localhost:4173` in its
 `OLLAMA_ORIGINS` setting and restart Ollama.
 
+Saved chat history loads 25 exchanges at a time. Use **Older exchanges** to
+browse an earlier page. Mentor can recall relevant exchanges from any page.
+To inspect reply timings, open `/local-ai.html?timings=1` and enable debug
+messages in the browser console. The timings include recall, prompt assembly,
+model calls, and saving the exchange.
+
 ## Profile storage and imports
 
 - Use **My profile** to add, view, edit, or delete individual entries. A file import

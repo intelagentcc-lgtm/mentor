@@ -51,6 +51,7 @@ FOLLOW_UP = re.compile(
 PROJECT = "coalesce(json_extract(exchange, '$.projectId'), '')"
 SESSION = "coalesce(json_extract(exchange, '$.sessionId'), '')"
 ELIGIBLE = "coalesce(json_extract(exchange, '$.outcome'), '') <> 'screened'"
+CHAT_DATE = "coalesce(recorded_at, '')"
 INDEX_VERSION = "2"
 
 
@@ -107,6 +108,11 @@ def initialize_topics(db):
     """)
     db.execute("CREATE INDEX IF NOT EXISTS chat_topics_turn ON chat_topics(turn_id)")
     db.execute(f"""
+        CREATE INDEX IF NOT EXISTS chat_turns_project_page ON chat_turns(
+            {PROJECT}, {CHAT_DATE} DESC, id DESC
+        ) WHERE {ELIGIBLE}
+    """)
+    db.execute(f"""
         CREATE INDEX IF NOT EXISTS chat_turns_session_recent ON chat_turns(
             {PROJECT}, {SESSION}, recorded_at DESC, id DESC
         ) WHERE {ELIGIBLE}
@@ -118,6 +124,30 @@ def initialize_topics(db):
             index_turn(db, row["id"], json.loads(row["exchange"]))
         db.execute("DELETE FROM chat_topic_index")
         db.execute("INSERT INTO chat_topic_index VALUES (?)", (INDEX_VERSION,))
+
+
+def history_page(db, project_id, before=None, limit=25):
+    boundary = ""
+    params = [project_id]
+    if before is not None:
+        cursor = db.execute(f"""
+            SELECT {CHAT_DATE} AS date FROM chat_turns
+            WHERE id = ? AND {PROJECT} = ? AND {ELIGIBLE}
+        """, (before, project_id)).fetchone()
+        if cursor is None:
+            raise ValueError("Chat history changed. Reload the latest exchanges.")
+        boundary = f"AND ({CHAT_DATE}, id) < (?, ?)"
+        params.extend((cursor["date"], before))
+    rows = db.execute(f"""
+        SELECT id, exchange FROM chat_turns WHERE {PROJECT} = ? AND {ELIGIBLE} {boundary}
+        ORDER BY {CHAT_DATE} DESC, id DESC LIMIT ?
+    """, (*params, limit + 1)).fetchall()
+    page = rows[:limit]
+    return {
+        "turns": [json.loads(row["exchange"]) for row in reversed(page)],
+        "before": page[-1]["id"] if len(rows) > limit else None,
+        "hasHistory": bool(page) or db.execute("SELECT 1 FROM chat_turns LIMIT 1").fetchone() is not None,
+    }
 
 
 def topic_matches(db, keys, project_id, session_id, limit):

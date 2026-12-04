@@ -247,14 +247,7 @@ const ProfileEntries = (() => {
         }).catch((error) => { status.textContent = error.message; });
         return {
           propose(key, text) { prepare(key, text); value.focus(); },
-          async refresh() {
-            await ready;
-            if (busy) return;
-            const result = await request(endpoint);
-            if (busy) return;
-            update(result);
-            render();
-          },
+          ready,
         };
       },
     };
