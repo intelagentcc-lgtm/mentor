@@ -74,6 +74,13 @@ browse an earlier page. Mentor can recall relevant exchanges from any page.
 To inspect reply timings, open `/local-ai.html?timings=1` and enable debug
 messages in the browser console. The timings include recall, prompt assembly,
 model calls, and saving the exchange.
+Mentor asks Ollama to keep the selected model loaded for ten minutes after use.
+Add `warm=0` to the workspace URL to use Ollama's own keep-alive setting.
+
+Run `python3 server.py --storage-stats` to inspect database size and reusable
+space. After deleting a large chat history, stop Mentor and run
+`python3 server.py --compact` to return unused space to macOS. Both commands
+accept `--database PATH` for a custom database.
 
 ## Profile storage and imports
 

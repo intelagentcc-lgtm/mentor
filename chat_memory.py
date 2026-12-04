@@ -90,22 +90,48 @@ def index_turn(db, turn_id, exchange):
     if follow_up or short_answer:
         prior = latest_in_session(db, exchange.get("projectId", ""), exchange.get("sessionId", ""), turn_id)
         if prior and (follow_up or json.loads(prior["exchange"]).get("outcome") == "clarifying"):
-            for row in db.execute("SELECT topic FROM chat_topics WHERE turn_id = ? AND weight >= 3", (prior["id"],)):
-                weights[row["topic"]] = max(weights.get(row["topic"], 0), 2)
-    db.executemany("INSERT INTO chat_topics(topic, turn_id, weight) VALUES (?, ?, ?)",
-                   ((key, turn_id, weight) for key, weight in weights.items()))
+            for row in db.execute("""
+                SELECT term FROM chat_topics JOIN chat_topic_terms ON topic_id = chat_topic_terms.id
+                WHERE turn_id = ? AND weight >= 3
+            """, (prior["id"],)):
+                weights[row["term"]] = max(weights.get(row["term"], 0), 2)
+    db.executemany("INSERT INTO chat_topic_terms(term) VALUES (?) ON CONFLICT(term) DO NOTHING",
+                   ((key,) for key in weights))
+    db.executemany("""
+        INSERT INTO chat_topics(topic_id, turn_id, weight)
+        SELECT id, ?, ? FROM chat_topic_terms WHERE term = ?
+    """, ((turn_id, weight, key) for key, weight in weights.items()))
 
 
 def initialize_topics(db):
     db.execute("BEGIN IMMEDIATE")
+    db.execute("CREATE TABLE IF NOT EXISTS chat_topic_index (version TEXT PRIMARY KEY)")
+    current = db.execute("SELECT 1 FROM chat_topic_index WHERE version = ?", (INDEX_VERSION,)).fetchone()
+    legacy = any(row["name"] == "topic" for row in db.execute("PRAGMA table_info(chat_topics)"))
+    if legacy:
+        db.execute("ALTER TABLE chat_topics RENAME TO chat_topics_legacy")
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS chat_topic_terms (
+            id INTEGER PRIMARY KEY,
+            term TEXT NOT NULL UNIQUE
+        )
+    """)
     db.execute("""
         CREATE TABLE IF NOT EXISTS chat_topics (
-            topic TEXT NOT NULL,
+            topic_id INTEGER NOT NULL REFERENCES chat_topic_terms(id),
             turn_id INTEGER NOT NULL REFERENCES chat_turns(id) ON DELETE CASCADE,
             weight INTEGER NOT NULL,
-            PRIMARY KEY (topic, turn_id)
+            PRIMARY KEY (topic_id, turn_id)
         ) WITHOUT ROWID
     """)
+    if legacy:
+        if current:
+            db.execute("INSERT INTO chat_topic_terms(term) SELECT DISTINCT topic FROM chat_topics_legacy")
+            db.execute("""
+                INSERT INTO chat_topics(topic_id, turn_id, weight)
+                SELECT id, turn_id, weight FROM chat_topics_legacy JOIN chat_topic_terms ON term = topic
+            """)
+        db.execute("DROP TABLE chat_topics_legacy")
     db.execute("CREATE INDEX IF NOT EXISTS chat_topics_turn ON chat_topics(turn_id)")
     db.execute(f"""
         CREATE INDEX IF NOT EXISTS chat_turns_project_page ON chat_turns(
@@ -117,9 +143,9 @@ def initialize_topics(db):
             {PROJECT}, {SESSION}, recorded_at DESC, id DESC
         ) WHERE {ELIGIBLE}
     """)
-    db.execute("CREATE TABLE IF NOT EXISTS chat_topic_index (version TEXT PRIMARY KEY)")
-    if not db.execute("SELECT 1 FROM chat_topic_index WHERE version = ?", (INDEX_VERSION,)).fetchone():
+    if not current:
         db.execute("DELETE FROM chat_topics")
+        db.execute("DELETE FROM chat_topic_terms")
         for row in db.execute("SELECT id, exchange FROM chat_turns ORDER BY id"):
             index_turn(db, row["id"], json.loads(row["exchange"]))
         db.execute("DELETE FROM chat_topic_index")
@@ -158,11 +184,12 @@ def topic_matches(db, keys, project_id, session_id, limit):
     params = [*sorted(keys), *([project_id] if project_id else []), session_id, limit]
     return db.execute(f"""
         WITH matches AS (
-            SELECT topic, turn_id, weight, count(*) OVER (PARTITION BY topic) AS frequency
-            FROM chat_topics WHERE topic IN ({placeholders})
+            SELECT term, turn_id, weight, count(*) OVER (PARTITION BY term) AS frequency
+            FROM chat_topic_terms JOIN chat_topics ON chat_topic_terms.id = topic_id
+            WHERE term IN ({placeholders})
         ), ranked AS (
             SELECT turn_id,
-                   sum(weight * CASE WHEN substr(topic, 1, 1) = '@' THEN 2.0 ELSE 1.0 END
+                   sum(weight * CASE WHEN substr(term, 1, 1) = '@' THEN 2.0 ELSE 1.0 END
                        / (1 + frequency)) AS score
             FROM matches GROUP BY turn_id HAVING sum(weight) >= 3
         )

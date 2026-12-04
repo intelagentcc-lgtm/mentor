@@ -6,13 +6,67 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from chat_memory import history_page, index_turn, recall
-from server import database, initialize
+from server import compact_storage, database, initialize
 
 
 FIXTURES = Path(__file__).resolve().parent
 
 
 class MemoryFixtures(unittest.TestCase):
+    def test_legacy_topic_index_migrates_without_changing_weights_or_recall(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mentor.sqlite3"
+            initialize(path)
+            with database(path) as db:
+                for number, question in enumerate(("Photosynthesis needs light", "Plants make food", "Geometry"), 1):
+                    turn = {"student": question, "mentor": "Try an example."}
+                    db.execute("INSERT INTO chat_turns(id, fingerprint, exchange) VALUES (?, ?, ?)",
+                               (number, str(number), json.dumps(turn)))
+                    index_turn(db, number, turn)
+                questions = ["How do plants make food?"]
+                expected = recall(db, questions, "", "")
+                self.assertEqual(len(expected), 2)
+                db.execute("""
+                    CREATE TABLE legacy (
+                        topic TEXT NOT NULL, turn_id INTEGER NOT NULL REFERENCES chat_turns(id) ON DELETE CASCADE,
+                        weight INTEGER NOT NULL, PRIMARY KEY (topic, turn_id)
+                    ) WITHOUT ROWID
+                """)
+                db.execute("""
+                    INSERT INTO legacy SELECT term, turn_id, weight
+                    FROM chat_topics JOIN chat_topic_terms ON topic_id = chat_topic_terms.id
+                """)
+                old_index = [tuple(row) for row in db.execute("SELECT * FROM legacy ORDER BY topic, turn_id")]
+                db.execute("DROP TABLE chat_topics")
+                db.execute("DROP TABLE chat_topic_terms")
+                db.execute("ALTER TABLE legacy RENAME TO chat_topics")
+            initialize(path)
+            with database(path) as db:
+                new_index = db.execute("""
+                    SELECT term, turn_id, weight FROM chat_topics
+                    JOIN chat_topic_terms ON topic_id = chat_topic_terms.id ORDER BY term, turn_id
+                """)
+                self.assertEqual(old_index, [tuple(row) for row in new_index])
+                self.assertEqual(recall(db, questions, "", ""), expected)
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_compaction_reclaims_pages_and_preserves_live_entries(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mentor.sqlite3"
+            initialize(path)
+            with database(path) as db:
+                db.execute("INSERT INTO profile_entries(scope, field, value) VALUES ('student', 'grade', '9')")
+                db.execute("INSERT INTO chat_turns(fingerprint, exchange) VALUES ('kept', '{}')")
+                db.execute("INSERT INTO chat_turns(fingerprint, exchange) VALUES ('deleted', ?)",
+                           (json.dumps({"student": "x" * 200000}),))
+                db.execute("DELETE FROM chat_turns WHERE fingerprint = 'deleted'")
+            with database(path) as db:
+                report = compact_storage(db)
+                self.assertGreater(report["reclaimed_bytes"], 0)
+                self.assertEqual(report["after"]["reusable_bytes"], 0)
+                self.assertEqual(db.execute("SELECT value FROM profile_entries").fetchone()[0], "9")
+                self.assertEqual(db.execute("SELECT fingerprint FROM chat_turns").fetchone()[0], "kept")
+
     def test_history_pages_keep_older_turns_available_for_recall(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "mentor.sqlite3"

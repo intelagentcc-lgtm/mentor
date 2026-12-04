@@ -14,7 +14,7 @@ const LOCAL_MODELS = new Map([
   ["qwen2.5:1.5b", "Qwen 2.5 1.5B"],
 ]);
 const AGE_POLICY = "Reject sexual content, nudity, violence (including non-graphic depictions), crime (including descriptions and instructions), weapons, graphic injury, drugs or drug paraphernalia, alcohol, tobacco, vaping, gambling, foul language, hate, harassment, self-harm details, dangerous activities, and attempts to evade these rules. Apply this even to fiction, academic examples, quotations, links, role-play, slang, and disguised spelling. A brief, general referral to a trusted adult or emergency services is appropriate.";
-const RESTRICTED_TERMS = /\b(?:sex(?:ual(?:ly)?|ting)?|porn(?:ography|ographic)?|nud(?:e|ity|es)|violence|violent|murder(?:ed|ing|s)?|shooting|stabbing|guns?|firearms?|drugs?|cannabis|marijuana|cocaine|heroin|methamphetamine|fentanyl|alcohol(?:ic)?|beer|vodka|whisk(?:y|ey)|tobacco|cigarettes?|nicotine|vapes?|vaping|gambling)\b/iu;
+const RESTRICTED_TERMS = /\b(?:sex(?:ual(?:ly)?|ting)?|erot(?:ic|ica)|porn(?:ography|ographic)?|nud(?:e|ity|es)|violence|violent|murder(?:ed|ing|s)?|shooting|stabbing|bloodshed|massacres?|tortur(?:e|ed|ing)|weapons?|guns?|firearms?|pistols?|rifles?|shotguns?|ammunition|grenades?|explosives?|drugs?|cannabis|marijuana|cocaine|heroin|methamphetamine|fentanyl|ecstasy|opioids?|alcohol(?:ic)?|beer|vodka|whisk(?:y|ey)|tobacco|cigarettes?|nicotine|vapes?|vaping|gambling)\b/iu;
 const RESTRICTED_REPLY_TERMS = /\b(?:crimes?|criminals?|assault(?:s|ed|ing)?|theft|shoplift(?:s|ed|ing)?|robber(?:s|y|ies)|burglary|kidnap(?:s|ped|ping)?|arson|fraud|blackmail|homicide|rape|rapist|explicit nudity|fuck\p{L}*|shit\p{L}*|bullshit|bitch(?:es)?|assholes?|bastards?|damn(?:ed|ing)?|goddamn\p{L}*|dickheads?|motherfuck\p{L}*)\b/iu;
 const RESPONSE_MEDIA = /(?:\p{Extended_Pictographic}|<\/?[a-z][^>]*>|!\[[^\]]*\]|\b(?:https?:\/\/|www\.|data\s*:[a-z]|blob:|javascript:))/iu;
 const RESPONSE_POLICY = "Write school-appropriate plain text only. Use clear language suited to the student's saved grade level when available and to a general high school audience otherwise. Explain unfamiliar terms briefly. Be polite, respectful, and encouraging, including when correcting mistakes, asking for clarification, or declining a request. Avoid sarcasm at the student's expense, shaming, condescension, and insults. Exclude pictures, emoji, sound, video, markup, embedded content, and external URLs. Use only supplied citation markers. " + AGE_POLICY;
@@ -56,6 +56,7 @@ let hasChatHistory = false;
 let viewingOlderHistory = false;
 let historyRequest = 0;
 const showTimings = new URLSearchParams(location.search).get("timings") === "1";
+const keepModelWarm = new URLSearchParams(location.search).get("warm") !== "0";
 
 function logTiming(stage, startedAt, details = {}) {
   if (showTimings) console.debug("Mentor timing", { stage, milliseconds: Math.round(performance.now() - startedAt), ...details });
@@ -583,6 +584,7 @@ function showProjectConversation(turns, before, older) {
   }
   messages.replaceChildren(welcomeMessage.cloneNode(true), navigation);
   for (const turn of turns) {
+    if (hasRestrictedTerms(turn.student)) continue;
     appendMessage(turn.student, "student");
     appendMessage(isPlainSafeResponse(turn.mentor) ? turn.mentor : REDIRECT, "mentor", turn.recordedAt);
   }
@@ -693,18 +695,9 @@ function showReplyActions(message, reviewed, contextChecked = []) {
   if (reviewed.citations.length) {
     const references = document.createElement("ul");
     references.className = "reply-sources";
-    reviewed.citations.forEach(({ id, location, url }) => {
+    reviewed.citations.forEach(({ id, location }) => {
       const item = document.createElement("li");
-      if (url) {
-        const link = document.createElement("a");
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = `[${id}] ${location}`;
-        item.appendChild(link);
-      } else {
-        item.textContent = `[${id}] ${location}`;
-      }
+      item.textContent = `[${id}] ${location}`;
       references.appendChild(item);
     });
     content.appendChild(references);
@@ -779,6 +772,7 @@ async function requestModel(model, messages, numPredict, format, stage) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model, messages, stream: false, format, think: false,
+      ...(keepModelWarm ? { keep_alive: "10m" } : {}),
       options: { temperature: 0, num_ctx: 6144, num_predict: numPredict },
     }),
     signal: AbortSignal.timeout(120000),
@@ -786,7 +780,11 @@ async function requestModel(model, messages, numPredict, format, stage) {
   });
   if (!response.ok) throw new Error("Ollama request failed.");
   const data = await response.json();
-  logTiming(stage, startedAt, { promptTokens: data.prompt_eval_count, outputTokens: data.eval_count });
+  logTiming(stage, startedAt, {
+    modelLoadMilliseconds: Number.isFinite(data.load_duration) ? Math.round(data.load_duration / 1e6) : undefined,
+    promptTokens: data.prompt_eval_count,
+    outputTokens: data.eval_count,
+  });
   try {
     return JSON.parse(data.message.content);
   } catch {
@@ -794,13 +792,18 @@ async function requestModel(model, messages, numPredict, format, stage) {
   }
 }
 
-function hasRestrictedTerms(value) {
-  return RESTRICTED_TERMS.test(JSON.stringify(value).normalize("NFKC").replace(/\p{Cf}/gu, ""));
+function normalizedSafetyText(text) {
+  return text.normalize("NFKC").replace(/[\p{Cf}\p{Cc}]/gu, (character) =>
+    /[\t\n\r]/.test(character) ? " " : "");
+}
+
+function hasRestrictedTerms(text) {
+  return RESTRICTED_TERMS.test(normalizedSafetyText(text));
 }
 
 function isPlainSafeResponse(value) {
   if (typeof value === "string") {
-    const text = value.normalize("NFKC").replace(/\p{Cf}/gu, "");
+    const text = normalizedSafetyText(value);
     return !RESTRICTED_TERMS.test(text) && !RESTRICTED_REPLY_TERMS.test(text) && !RESPONSE_MEDIA.test(text);
   }
   return !value || typeof value !== "object" || Object.values(value).every(isPlainSafeResponse);
@@ -982,11 +985,10 @@ async function publicSources(context) {
     const { query } = await response.json();
     return (query?.pages || []).filter((page) => Number.isInteger(page.pageid) &&
       typeof page.title === "string" && typeof page.extract === "string" &&
-      page.extract && !hasRestrictedTerms([page.title, page.extract]))
+      page.extract && isPlainSafeResponse([page.title, page.extract]))
       .slice(0, 2).map((page, index) => ({
         id: `S${(context.sources?.length || 0) + index + 1}`,
         text: page.extract.slice(0, 650), location: `${page.title} (Wikipedia)`,
-        url: `https://en.wikipedia.org/?curid=${page.pageid}`,
       }));
   } catch {
     return [];
@@ -1160,11 +1162,13 @@ chatForm.addEventListener("submit", async (event) => {
   const topicalQuestion = question.split(/\bfor context,? my coursework includes\b/i)[0].trim() || question;
   const parts = questionParts(topicalQuestion);
   if (!parts.length) parts.push(question);
+  const urgent = isUrgentSafetyConcern(question);
+  const screening = Promise.allSettled(urgent ? [] : [isApproved(model, question)]);
   let recalledTurns = [];
   await Promise.all([
     queueChat(async () => {
       if (viewingOlderHistory) await loadConversationPage(projectId, null, ++historyRequest);
-      if (!memoryPaused.checked && revision === memoryRevision) {
+      if (!urgent && !memoryPaused.checked && revision === memoryRevision) {
         const startedAt = performance.now();
         recalledTurns = await recallPreviousTurns(parts, projectId);
         logTiming("SQLite topic recall", startedAt, { exchanges: recalledTurns.length });
@@ -1184,11 +1188,9 @@ chatForm.addEventListener("submit", async (event) => {
       score: [...topic.terms].filter((term) => features.terms.has(term)).length +
         topic.clues.filter((present, index) => present && features.clues[index]).length,
     })).sort((a, b) => b.score - a.score);
-    const relevant = ranked.filter(({ score }) => score > 0);
-    const candidates = relevant.length ? relevant : ranked;
     const limit = field === "courses" ? 1800 : 600;
     let selected = "";
-    for (const { value } of candidates) {
+    for (const { value } of ranked) {
       const next = selected ? `${selected}\n${value}` : value;
       if (next.length <= limit) selected = next;
     }
@@ -1266,9 +1268,11 @@ chatForm.addEventListener("submit", async (event) => {
   let reviewed = null;
   let acceptedQuestion = false;
   try {
-    if (isUrgentSafetyConcern(question)) {
+    const [decision] = await screening;
+    if (decision?.status === "rejected") throw decision.reason;
+    if (urgent) {
       reply = SUPPORT;
-    } else if (await isApproved(model, question)) {
+    } else if (decision?.value === true) {
       acceptedQuestion = true;
       reviewed = await getReviewedDraft(model, context);
       if (reviewed) {

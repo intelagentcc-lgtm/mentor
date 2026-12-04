@@ -70,6 +70,38 @@ def validate_entry(entry):
     return entry["field"], value.strip()
 
 
+def storage_stats(db):
+    page_size = db.execute("PRAGMA page_size").fetchone()[0]
+    stats = {
+        "database_bytes": page_size * db.execute("PRAGMA page_count").fetchone()[0],
+        "reusable_bytes": page_size * db.execute("PRAGMA freelist_count").fetchone()[0],
+    }
+    try:
+        stats["objects_bytes"] = dict(db.execute("""
+            SELECT name, sum(pgsize) FROM dbstat
+            WHERE name IN ('profile_entries', 'chat_turns', 'chat_topics', 'chat_topic_terms',
+                           'chat_topics_turn', 'sqlite_autoindex_chat_topic_terms_1')
+            GROUP BY name ORDER BY name
+        """).fetchall())
+    except sqlite3.OperationalError as error:
+        if "no such table: dbstat" not in str(error):
+            raise
+        stats["transcript_payload_bytes"] = db.execute("""
+            SELECT coalesce(sum(length(CAST(exchange AS BLOB))), 0) FROM chat_turns
+        """).fetchone()[0]
+        stats["topic_postings"] = db.execute("SELECT count(*) FROM chat_topics").fetchone()[0]
+    return stats
+
+
+def compact_storage(db):
+    before = storage_stats(db)
+    if before["reusable_bytes"]:
+        db.execute("VACUUM")
+    after = storage_stats(db)
+    return {"before": before, "after": after,
+            "reclaimed_bytes": before["database_bytes"] - after["database_bytes"]}
+
+
 def native_text(payload, suffix):
     with tempfile.TemporaryDirectory(prefix="mentor-import-") as folder:
         path = Path(folder) / ("import" + suffix)
@@ -311,6 +343,7 @@ class Handler(SimpleHTTPRequestHandler):
         elif self.command == "DELETE":
             with database(self.server.profile_path) as db:
                 db.execute("DELETE FROM chat_turns")
+                db.execute("DELETE FROM chat_topic_terms")
         elif self.command == "GET":
             project_id = params.get("projectId", [""])[0]
             before = int(params["before"][0]) if "before" in params else None
@@ -361,7 +394,21 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=4173)
     parser.add_argument("--database", type=Path, default=Path.home() / "Library/Application Support/College Mentor/profiles.sqlite3")
+    maintenance = parser.add_mutually_exclusive_group()
+    maintenance.add_argument("--storage-stats", action="store_true", help="Show SQLite storage use and exit.")
+    maintenance.add_argument("--compact", action="store_true", help="Reclaim unused SQLite pages while Mentor is stopped.")
     options = parser.parse_args()
+    if options.storage_stats or options.compact:
+        if not options.database.is_file():
+            parser.error("The Mentor database does not exist.")
+        try:
+            with database(options.database) as db:
+                db.execute("PRAGMA busy_timeout = 0")
+                report = compact_storage(db) if options.compact else storage_stats(db)
+        except sqlite3.Error as error:
+            parser.exit(1, f"Could not inspect or compact the Mentor database: {error}\n")
+        print(json.dumps(report, indent=2))
+        raise SystemExit(0)
     initialize(options.database)
     with ThreadingHTTPServer(("127.0.0.1", options.port), Handler) as server:
         server.profile_path = options.database
