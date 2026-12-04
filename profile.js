@@ -1,7 +1,7 @@
 "use strict";
 
 const ProfileEntries = (() => {
-  const accept = ".pdf,.png,.jpg,.jpeg,.heic,.tif,.tiff,.bmp,.webp,.xlsx,.xls,.docx,.doc,.txt,.md,.csv,.tsv";
+  const accept = ".pdf,.png,.jpg,.jpeg,.heic,.tif,.tiff,.bmp,.webp,.xlsx,.xls,.docx,.doc,.txt,.md,.csv,.tsv,.json";
   const profiles = new Map();
 
   async function request(url, options = {}) {

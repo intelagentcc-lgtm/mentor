@@ -75,7 +75,8 @@ Ollama installation blocks the page's origin, allow `http://localhost:4173` in i
   extracts text into an editable preview. Each nonempty line becomes its own entry
   in the selected field when saved. Check OCR results and spreadsheet values first.
 - Supported files include PDF, common image formats (including JPEG, PNG, and HEIC),
-  Excel (.xlsx, .xls), Word (.docx, .doc), and UTF-8 text (.txt, .md, .csv, .tsv).
+  Excel (.xlsx, .xls), Word (.docx, .doc), JSON (.json), and UTF-8 text (.txt, .md, .csv, .tsv).
+  A JSON array previews one item per line. A JSON object previews one property per line.
   PDF and image extraction uses local Apple frameworks through the Swift
   command-line tools. Run `xcode-select --install` if those tools are missing.
 - The default database is `~/Library/Application Support/College Mentor/profiles.sqlite3`.

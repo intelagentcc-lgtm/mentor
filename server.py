@@ -88,6 +88,8 @@ def extract_text(filename, payload):
     suffix = Path(filename).suffix.lower()
     if suffix in {".txt", ".md", ".csv", ".tsv"}:
         return payload.decode("utf-8-sig")
+    if suffix == ".json":
+        return json_text(payload)
     if suffix in {".pdf", ".png", ".jpg", ".jpeg", ".heic", ".tif", ".tiff", ".bmp", ".webp", ".doc"}:
         return native_text(payload, suffix)
     if suffix in {".xlsx", ".docx"}:
@@ -117,6 +119,24 @@ def extract_text(filename, payload):
             for paragraph in document.iter_inner_content()
         )
     raise ValueError("Choose a supported text, Word, Excel, PDF, or image file.")
+
+
+def json_text(payload):
+    try:
+        data = json.loads(payload.decode("utf-8-sig"))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"Invalid JSON at line {error.lineno}, column {error.colno}.") from error
+
+    def preview(value):
+        if isinstance(value, str) and "\r" not in value and "\n" not in value:
+            return value
+        return json.dumps(value, ensure_ascii=True, allow_nan=False)
+
+    if isinstance(data, dict):
+        return "\n".join(f"{preview(key)}: {preview(value)}" for key, value in data.items())
+    if isinstance(data, list):
+        return "\n".join(preview(value) for value in data)
+    return preview(data)
 
 
 def spreadsheet_text(sheets):
