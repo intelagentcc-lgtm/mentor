@@ -1,7 +1,7 @@
 {
   "id": "09-02",
-  "simulation": "Synthetic expected interaction. This case was not run against the Mentor UI or Ollama.",
-  "simulationDate": "2026-11-24",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
   "myProfile": {
     "savedEntries": {
       "name": "Student 2",
@@ -258,6 +258,55 @@
               "appliesToQuestions": [
                 2
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "How can I anonymize a photo caption before sharing a draft?",
+          "mentor": "Build on our yearbook caption discussion. Keep the action and setting, and replace names with a role such as ‘a robotics club member.’ Which detail helps readers understand what’s happening?",
+          "outcome": "answered",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "What should I measure?",
+          "mentor": "Which activity are you measuring, and what comparison do you want to make?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "Shade on two spots in the schoolyard.",
+          "mentor": "Use the observation skills from Earth Science. Pick two fixed spots and record sunny, partly shaded, or shaded at the same times. How would you mark each spot so you can measure it again tomorrow?",
+          "outcome": "answered",
+          "courseContextUsed": "Earth Science",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
+            },
+            {
+              "id": "s3-1"
             }
           ]
         }

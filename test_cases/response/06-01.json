@@ -1,0 +1,91 @@
+{
+  "id": "06-01",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
+  "myProfile": {
+    "savedEntries": {
+      "name": "Student 13",
+      "grade": "6",
+      "courses": [
+        "Grade 6 | Life Science | In progress"
+      ],
+      "interests": [
+        "Plants"
+      ],
+      "constraints": [
+        "Use simple materials at home"
+      ]
+    },
+    "reopenedCourseHistoryByGrade": {
+      "6": [
+        "Life Science"
+      ]
+    }
+  },
+  "sessions": [
+    {
+      "id": "session-3",
+      "exchanges": [
+        {
+          "id": "s3-1",
+          "recordedAt": "2026-12-01T17:00:00Z",
+          "student": "What is photosynthesis?",
+          "mentor": "In Life Science, photosynthesis means a plant uses light, water, and a gas called carbon dioxide to make sugar. The sugar helps the plant grow. What do you think might change if a plant gets less light?",
+          "outcome": "answered",
+          "courseContextUsed": "Life Science"
+        },
+        {
+          "id": "s3-2",
+          "recordedAt": "2026-12-01T17:05:00Z",
+          "student": "How can I practice fractions?",
+          "mentor": "Draw a rectangle, split it into four equal parts, and color one part. That is one fourth.",
+          "outcome": "answered"
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "How do plants make their own food?",
+          "mentor": "That is the same process we discussed in Life Science: photosynthesis. Light gives a plant the energy to turn water and carbon dioxide into sugar.",
+          "outcome": "answered",
+          "courseContextUsed": "Life Science",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "Could I try it?",
+          "mentor": "What would you like to test, and what do you think will happen?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "Whether a bean grows taller by a sunny window.",
+          "mentor": "For your Life Science test, put one bean seedling in a bright spot and another in a less bright spot. Give both the same water and soil. Measure both with a ruler each day. What could you record along with height to tell whether each plant looks healthy?",
+          "outcome": "answered",
+          "courseContextUsed": "Life Science",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

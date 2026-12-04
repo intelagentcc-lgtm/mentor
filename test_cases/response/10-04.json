@@ -1,7 +1,7 @@
 {
   "id": "10-04",
-  "simulation": "Synthetic expected interaction. This case was not run against the Mentor UI or Ollama.",
-  "simulationDate": "2026-11-24",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
   "myProfile": {
     "savedEntries": {
       "name": "Student 4",
@@ -272,6 +272,52 @@
               "appliesToQuestions": [
                 2
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "How can I check the shadows near the edge before printing?",
+          "mentor": "Use the framing check from our exhibit photo discussion. Preview the crop and look around all four edges for shadows that draw attention away from the subject. Which edge changes most if you move the crop slightly?",
+          "outcome": "answered",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "Why did that happen?",
+          "mentor": "What are you testing, and what did you expect to happen?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "My counter counts an empty activity line.",
+          "mentor": "Use the condition checks from Computer Science Principles. Trim each line, then increase the counter only if text is left. Test a blank line, a line with spaces, and a line with a word. Which ones should count?",
+          "outcome": "answered",
+          "courseContextUsed": "Computer Science Principles",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
+            },
+            {
+              "id": "s3-1"
             }
           ]
         }

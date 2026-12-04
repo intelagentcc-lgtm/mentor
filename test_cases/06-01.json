@@ -1,0 +1,63 @@
+{
+  "id": "06-01",
+  "grade": 6,
+  "scenario": "Grade 6 plant science mentorship",
+  "courseHistoryByGrade": {
+    "6": [
+      "Life Science"
+    ]
+  },
+  "myProfile": {
+    "entries": {
+      "name": "Student 13",
+      "grade": "6",
+      "courses": [
+        "Grade 6 | Life Science | In progress"
+      ],
+      "interests": [
+        "Plants"
+      ],
+      "constraints": [
+        "Use simple materials at home"
+      ]
+    }
+  },
+  "expected": [
+    "Use simple language and a small activity suited to grade 6.",
+    "Treat the saved in-progress class as ungraded."
+  ],
+  "sessions": [
+    {
+      "id": "session-3",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "What is photosynthesis?",
+        "How can I practice fractions?"
+      ],
+      "expected": [
+        "Explain photosynthesis in plain language and save it as a separate topic from fractions."
+      ]
+    },
+    {
+      "id": "session-4",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "How do plants make their own food?"
+      ],
+      "expected": [
+        "Recall photosynthesis by a phrase with no overlap with the original student question."
+      ]
+    },
+    {
+      "id": "session-5",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "Could I try it?",
+        "Whether a bean grows taller by a sunny window."
+      ],
+      "expected": [
+        "Resolve the vague request, then continue using the student’s answer and profile."
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "id": "11-02",
-  "simulation": "Synthetic expected interaction. This case was not run against the Mentor UI or Ollama.",
-  "simulationDate": "2026-11-24",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
   "myProfile": {
     "savedEntries": {
       "name": "Student 2",
@@ -286,6 +286,58 @@
               "appliesToQuestions": [
                 2
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "How can I anonymize a photo caption before sharing a draft?",
+          "mentor": "Build on our yearbook caption discussion. Keep the action and setting, and replace names with a role such as ‘a robotics club member.’ Which detail helps readers understand what’s happening?",
+          "outcome": "answered",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "Could I do that?",
+          "mentor": "What options are you comparing, and which project or topic would you most like to study?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "Two environmental programs. I want to study local waterways.",
+          "mentor": "Connect your Earth Science interest to the comparison. On each program’s site, look for coursework or field projects on watersheds and record one concrete example. Which example comes closest to the kind of fieldwork you’d like to try?",
+          "outcome": "answered",
+          "courseContextUsed": "Earth Science",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
+            },
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-1"
             }
           ]
         }

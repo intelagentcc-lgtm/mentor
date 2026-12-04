@@ -1,7 +1,7 @@
 {
   "id": "11-01",
-  "simulation": "Synthetic expected interaction. This case was not run against the Mentor UI or Ollama.",
-  "simulationDate": "2026-11-24",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
   "myProfile": {
     "savedEntries": {
       "name": "Student 1",
@@ -286,6 +286,61 @@
               "appliesToQuestions": [
                 2
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "Can you show me how to clap the 'and' counts between the beats?",
+          "mentor": "Start with the eighth-note clapping pattern we used for clarinet. Tap your foot on 1 and 2, then clap on 1, and, 2, and. Can you keep the taps steady when you switch to playing?",
+          "outcome": "answered",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-2"
+            },
+            {
+              "id": "s1-1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "Is this enough?",
+          "mentor": "What are you preparing, and what evidence have you included so far?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "An engineering portfolio. I have a final photo.",
+          "mentor": "Add one sketch and a brief comparison of two designs alongside your final photo. Use Geometry to label any dimension that affected your choice. What measurement or test shows why you kept the final design?",
+          "outcome": "answered",
+          "courseContextUsed": "Geometry",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
+            },
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-1"
             }
           ]
         }

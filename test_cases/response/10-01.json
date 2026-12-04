@@ -1,7 +1,7 @@
 {
   "id": "10-01",
-  "simulation": "Synthetic expected interaction. This case was not run against the Mentor UI or Ollama.",
-  "simulationDate": "2026-11-24",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
   "myProfile": {
     "savedEntries": {
       "name": "Student 1",
@@ -272,6 +272,58 @@
               "appliesToQuestions": [
                 2
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "Can you show me how to clap the 'and' counts between the beats?",
+          "mentor": "Start with the eighth-note clapping pattern we used for clarinet. Tap your foot on 1 and 2, then clap on 1, and, 2, and. Can you keep the taps steady when you switch to playing?",
+          "outcome": "answered",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "How should I compare them?",
+          "mentor": "Which two designs are you comparing, and what do you think will make one stronger?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "A triangle brace and a square brace.",
+          "mentor": "Use Geometry to compare how the shapes move under the same small push. Keep the materials and joints the same, and record how far each shifts. What do you predict will happen to the square’s angles?",
+          "outcome": "answered",
+          "courseContextUsed": "Geometry",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
+            },
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s4-1"
             }
           ]
         }

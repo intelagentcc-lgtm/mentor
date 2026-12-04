@@ -111,6 +111,29 @@
         "Recall both the project-related exchange and the yearbook captions exchange from session 1.",
         "Answer both questions in order and keep each topic’s details with that question."
       ]
+    },
+    {
+      "id": "session-4",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "How can I anonymize a photo caption before sharing a draft?"
+      ],
+      "expected": [
+        "After reopening, retrieve the matching exchange from SQLite using the new wording.",
+        "Build on a concrete detail from that exchange."
+      ]
+    },
+    {
+      "id": "session-5",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "Can I do it this way?",
+        "Compare bean seedlings in sun and shade."
+      ],
+      "expected": [
+        "Ask which task the student means and one task-specific question about their evidence, prediction, or experience.",
+        "Use the clarification exchange and the saved Biology course to give a concrete next step."
+      ]
     }
   ]
 }

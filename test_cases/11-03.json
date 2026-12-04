@@ -121,6 +121,29 @@
         "Recall both the project-related exchange and the recipe scaling exchange from session 1.",
         "Answer both questions in order and keep each topic’s details with that question."
       ]
+    },
+    {
+      "id": "session-4",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "If I increase the portions by half, how much should I use for an ingredient that starts at half a cup?"
+      ],
+      "expected": [
+        "After reopening, retrieve the matching exchange from SQLite using the new wording.",
+        "Build on a concrete detail from that exchange."
+      ]
+    },
+    {
+      "id": "session-5",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "Could I improve this?",
+        "The concert flyer. I want the date to stand out."
+      ],
+      "expected": [
+        "Ask which task the student means and one task-specific question about their evidence, prediction, or experience.",
+        "Use the clarification exchange and the saved Graphic Design course to give a concrete next step."
+      ]
     }
   ]
 }

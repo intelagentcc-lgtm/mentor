@@ -1,7 +1,7 @@
 {
   "id": "11-03",
-  "simulation": "Synthetic expected interaction. This case was not run against the Mentor UI or Ollama.",
-  "simulationDate": "2026-11-24",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
   "myProfile": {
     "savedEntries": {
       "name": "Student 3",
@@ -286,6 +286,52 @@
               "appliesToQuestions": [
                 2
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "If I increase the portions by half, how much should I use for an ingredient that starts at half a cup?",
+          "mentor": "Use our four-to-six serving multiplier of 1½. Half a cup times 1½ is ¾ cup. You can measure it as ½ cup plus ¼ cup.",
+          "outcome": "answered",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "Could I improve this?",
+          "mentor": "Which piece are you revising, and what do you want a viewer to notice?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "The concert flyer. I want the date to stand out.",
+          "mentor": "Use the visual hierarchy you studied in Graphic Design. Try one version with a larger date and another with more space around it. Show both at thumbnail size. Which change makes the date visible without weakening the title?",
+          "outcome": "answered",
+          "courseContextUsed": "Graphic Design",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
             }
           ]
         }

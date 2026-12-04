@@ -1,7 +1,7 @@
 {
   "id": "09-01",
-  "simulation": "Synthetic expected interaction. This case was not run against the Mentor UI or Ollama.",
-  "simulationDate": "2026-11-24",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
   "myProfile": {
     "savedEntries": {
       "name": "Student 1",
@@ -258,6 +258,58 @@
               "appliesToQuestions": [
                 2
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "Can you show me how to clap the 'and' counts between the beats?",
+          "mentor": "Start with the eighth-note clapping pattern we used for clarinet. Tap your foot on 1 and 2, then clap on 1, and, 2, and. Can you keep the taps steady when you switch to playing?",
+          "outcome": "answered",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "Should I change it?",
+          "mentor": "Which project are you working on, and what did you notice in your first test?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "The paper bridge sagged in the middle.",
+          "mentor": "Use the same span and number of pennies, then add one lengthwise fold to a fresh sheet. In Algebra I terms, the fold is the variable you change. How could you measure the sag so the two tests are easy to compare?",
+          "outcome": "answered",
+          "courseContextUsed": "Algebra I",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
+            },
+            {
+              "id": "s3-1"
+            },
+            {
+              "id": "s1-1"
             }
           ]
         }

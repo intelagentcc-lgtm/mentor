@@ -12,6 +12,9 @@ STOP_WORDS = set("""
     change switch switching thinking try know show using use learn learning practice explore
     exploring curious interested consider considering suggest beginner small project activity
     idea context mentor student need thing something explain example question answer
+    did does doing done make made get got really still about work working worked
+    better good best step part stuck start starting understand
+    tried trying said say tell happen happened result results compare difference
 """.split())
 TOPIC_PATTERNS = tuple(re.compile(pattern) for pattern in (
     r"\b(?:bridges?|load tests?|spans?|sag(?:s|ged|ging)?|pennies|weights?)\b",
@@ -27,36 +30,73 @@ TOPIC_PATTERNS = tuple(re.compile(pattern) for pattern in (
     r"\b(?:garden designs?|sketchbook layouts?|labeled plants?|garden beds?|main paths?)\b",
     r"\b(?:article openings?|first paragraphs?|opening scenes?|background information|leads?)\b",
 ))
+# Equivalent terms and closely related concepts help when students change wording.
+TOPIC_ALIASES = {
+    "photosynthesis": r"photosynthesi[sz]\w*|(?:plants?|leaves) (?:make|making|produce) (?:their own )?(?:food|sugar)",
+    "plant-growth": r"(?:plant|seedling) growth|seedlings?|germinat\w*|(?:grow|growing) (?:beans|plants)",
+    "linear-equations": r"linear equations?|slope[- ]intercept|rise over run|y[- ]intercepts?",
+    "essay-argument": r"thesis statements?|topic sentences?|counterarguments?|argumentative essays?",
+    "cell-division": r"cell division|mitosis|cells? divid\w*",
+    "probability": r"probabilit\w*|likelihood|chance of",
+    "geometry-area": r"surface area|area of|square units",
+}
+ALIAS_PATTERNS = {name: re.compile(rf"\b(?:{pattern})\b") for name, pattern in TOPIC_ALIASES.items()}
 FOLLOW_UP = re.compile(
+    r"^(?:why|how|yes|no|the (?:first|second|third|last) one)[?.! ]*$|"
     r"\b(?:it|they|those|that again|step (?:one|two|three|\d+)|"
     r"(?:first|second|third|last) (?:step|option|suggestion)|"
     r"(?:this|that|the) (?:plan|project|example|idea|approach|step|suggestion)|"
     r"we discussed|you suggested)\b", re.IGNORECASE
 )
+PROJECT = "coalesce(json_extract(exchange, '$.projectId'), '')"
+SESSION = "coalesce(json_extract(exchange, '$.sessionId'), '')"
+ELIGIBLE = "coalesce(json_extract(exchange, '$.outcome'), '') <> 'screened'"
+INDEX_VERSION = "2"
 
 
 def topic_keys(text):
     text = unicodedata.normalize("NFKC", text).lower()
     text = re.split(r"\bfor context,? my coursework includes\b", text, maxsplit=1)[0]
-    words = {word[:-1] if len(word) > 4 and word.endswith("s") and not word.endswith("ss")
-             else word for word in re.findall(r"[^\W\d_]{3,}", text)}
-    keys = words - STOP_WORDS
+    words = set(re.findall(r"[^\W\d_]{3,}", text)) - STOP_WORDS
+    keys = {word[:-1] if len(word) > 4 and word.endswith("s") and not word.endswith(("ss", "is", "us"))
+            else word for word in words}
+    keys.difference_update(STOP_WORDS)
     keys.update(f"@{index}" for index, pattern in enumerate(TOPIC_PATTERNS) if pattern.search(text))
+    keys.update(f"@{name}" for name, pattern in ALIAS_PATTERNS.items() if pattern.search(text))
     return keys
+
+
+def latest_in_session(db, project_id, session_id, before_id=None):
+    if not session_id:
+        return None
+    older = "AND id < ?" if before_id is not None else ""
+    params = (project_id, session_id) if before_id is None else (project_id, session_id, before_id)
+    return db.execute(f"""
+        SELECT id, exchange FROM chat_turns WHERE {ELIGIBLE} AND {PROJECT} = ? AND {SESSION} = ? {older}
+        ORDER BY recorded_at DESC, id DESC LIMIT 1
+    """, params).fetchone()
 
 
 def index_turn(db, turn_id, exchange):
     if exchange.get("outcome") == "screened":
         return
-    weights = dict.fromkeys(topic_keys(exchange["mentor"]), 1)
-    weights.update(dict.fromkeys(topic_keys(exchange["student"]), 3))
+    student_keys = topic_keys(exchange["student"])
+    weights = {key: 1 + key.startswith("@") for key in topic_keys(exchange["mentor"])}
+    weights.update({key: 3 + key.startswith("@") for key in student_keys})
+    student = exchange["student"]
+    follow_up = FOLLOW_UP.search(student)
+    short_answer = len(student_keys) <= 4 and "?" not in student
+    if follow_up or short_answer:
+        prior = latest_in_session(db, exchange.get("projectId", ""), exchange.get("sessionId", ""), turn_id)
+        if prior and (follow_up or json.loads(prior["exchange"]).get("outcome") == "clarifying"):
+            for row in db.execute("SELECT topic FROM chat_topics WHERE turn_id = ? AND weight >= 3", (prior["id"],)):
+                weights[row["topic"]] = max(weights.get(row["topic"], 0), 2)
     db.executemany("INSERT INTO chat_topics(topic, turn_id, weight) VALUES (?, ?, ?)",
-                   ((key, turn_id, weight + key.startswith("@")) for key, weight in weights.items()))
+                   ((key, turn_id, weight) for key, weight in weights.items()))
 
 
 def initialize_topics(db):
     db.execute("BEGIN IMMEDIATE")
-    migrated = db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chat_topics'").fetchone()
     db.execute("""
         CREATE TABLE IF NOT EXISTS chat_topics (
             topic TEXT NOT NULL,
@@ -66,58 +106,56 @@ def initialize_topics(db):
         ) WITHOUT ROWID
     """)
     db.execute("CREATE INDEX IF NOT EXISTS chat_topics_turn ON chat_topics(turn_id)")
-    db.execute("""
-        CREATE INDEX IF NOT EXISTS chat_turns_project_recent ON chat_turns(
-            coalesce(json_extract(exchange, '$.projectId'), ''), recorded_at DESC, id DESC
-        ) WHERE coalesce(json_extract(exchange, '$.outcome'), '') <> 'screened'
+    db.execute(f"""
+        CREATE INDEX IF NOT EXISTS chat_turns_session_recent ON chat_turns(
+            {PROJECT}, {SESSION}, recorded_at DESC, id DESC
+        ) WHERE {ELIGIBLE}
     """)
-    if not migrated:
-        for row in db.execute("SELECT id, exchange FROM chat_turns"):
+    db.execute("CREATE TABLE IF NOT EXISTS chat_topic_index (version TEXT PRIMARY KEY)")
+    if not db.execute("SELECT 1 FROM chat_topic_index WHERE version = ?", (INDEX_VERSION,)).fetchone():
+        db.execute("DELETE FROM chat_topics")
+        for row in db.execute("SELECT id, exchange FROM chat_turns ORDER BY id"):
             index_turn(db, row["id"], json.loads(row["exchange"]))
+        db.execute("DELETE FROM chat_topic_index")
+        db.execute("INSERT INTO chat_topic_index VALUES (?)", (INDEX_VERSION,))
+
+
+def topic_matches(db, keys, project_id, session_id, limit):
+    if not keys:
+        return []
+    placeholders = ", ".join("?" for _ in keys)
+    scope = f"WHERE {PROJECT} = ?" if project_id else ""
+    params = [*sorted(keys), *([project_id] if project_id else []), session_id, limit]
+    return db.execute(f"""
+        WITH matches AS (
+            SELECT topic, turn_id, weight, count(*) OVER (PARTITION BY topic) AS frequency
+            FROM chat_topics WHERE topic IN ({placeholders})
+        ), ranked AS (
+            SELECT turn_id,
+                   sum(weight * CASE WHEN substr(topic, 1, 1) = '@' THEN 2.0 ELSE 1.0 END
+                       / (1 + frequency)) AS score
+            FROM matches GROUP BY turn_id HAVING sum(weight) >= 3
+        )
+        SELECT id, exchange FROM ranked JOIN chat_turns ON id = turn_id {scope}
+        ORDER BY score DESC, {SESSION} = ? DESC, recorded_at DESC, id DESC LIMIT ?
+    """, params).fetchall()
 
 
 def recall(db, questions, project_id, session_id):
-    # General chats can recall prior topics from any project. Active projects are scoped.
-    project = "coalesce(json_extract(exchange, '$.projectId'), '') = ?"
-    eligible = "coalesce(json_extract(exchange, '$.outcome'), '') <> 'screened'"
-    recent = db.execute(f"""
-        SELECT id, exchange FROM chat_turns WHERE {eligible} AND {project}
-        ORDER BY recorded_at DESC, id DESC LIMIT 3
-    """, (project_id,)).fetchall()
-    latest = json.loads(recent[0]["exchange"]) if recent else {}
-    current = next((row for row in recent if json.loads(row["exchange"]).get("sessionId") == session_id), None)
+    # General chats can recall related topics from any project. Active projects are scoped.
+    current = latest_in_session(db, project_id, session_id)
+    awaiting = current and json.loads(current["exchange"]).get("outcome") == "clarifying"
     limit = min(6, max(3, len(questions)))
     chosen = {}
     for number, question in enumerate(questions, start=1):
-        keys = sorted(topic_keys(question))
-        matches = []
-        if keys:
-            placeholders = ", ".join("?" for _ in keys)
-            scope = f"WHERE {project}" if project_id else ""
-            params = [*keys]
-            if project_id:
-                params.append(project_id)
-            params.extend((session_id, limit))
-            matches = db.execute(f"""
-                WITH ranked AS (
-                    SELECT turn_id, sum(weight) AS score FROM chat_topics
-                    WHERE topic IN ({placeholders}) GROUP BY turn_id HAVING sum(weight) >= 2
-                )
-                SELECT id, exchange FROM ranked JOIN chat_turns ON id = turn_id {scope}
-                ORDER BY score DESC, json_extract(exchange, '$.sessionId') = ? DESC,
-                         recorded_at DESC, id DESC LIMIT ?
-            """, params).fetchall()
-        if not matches and (latest.get("outcome") == "clarifying" or FOLLOW_UP.search(question)):
-            if latest.get("outcome") == "clarifying":
-                matches = [recent[0]]
-            elif current:
-                matches = [current]
+        matches = topic_matches(db, topic_keys(question), project_id, session_id, limit)
+        follow_up = FOLLOW_UP.search(question)
+        if current and ((follow_up and not matches) or (awaiting and number == 1)):
+            matches = [current, *(row for row in matches if row["id"] != current["id"])]
         for row in matches[:limit if len(questions) == 1 else 1]:
             if row["id"] not in chosen and len(chosen) >= limit:
                 continue
             turn = chosen.setdefault(row["id"], json.loads(row["exchange"]))
             if len(questions) > 1:
                 turn.setdefault("appliesToQuestions", []).append(number)
-    if not chosen and project_id and len(questions) == 1:
-        return [json.loads(row["exchange"]) for row in recent]
     return list(chosen.values())

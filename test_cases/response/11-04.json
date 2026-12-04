@@ -1,7 +1,7 @@
 {
   "id": "11-04",
-  "simulation": "Synthetic expected interaction. This case was not run against the Mentor UI or Ollama.",
-  "simulationDate": "2026-11-24",
+  "simulation": "Synthetic expected interaction. Replies are fixtures for review, not live Mentor UI or Ollama output.",
+  "simulationDate": "2026-12-03",
   "myProfile": {
     "savedEntries": {
       "name": "Student 4",
@@ -286,6 +286,52 @@
               "appliesToQuestions": [
                 2
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-4",
+      "exchanges": [
+        {
+          "id": "s4-1",
+          "recordedAt": "2026-12-02T17:00:00Z",
+          "student": "How can I check the shadows near the edge before printing?",
+          "mentor": "Use the framing check from our exhibit photo discussion. Preview the crop and look around all four edges for shadows that draw attention away from the subject. Which edge changes most if you move the crop slightly?",
+          "outcome": "answered",
+          "recalledExchanges": [
+            {
+              "id": "s3-1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "exchanges": [
+        {
+          "id": "s5-1",
+          "recordedAt": "2026-12-03T17:00:00Z",
+          "student": "Could I do that?",
+          "mentor": "What feature are you checking, and what input might make it fail?",
+          "outcome": "clarifying",
+          "recalledExchanges": []
+        },
+        {
+          "id": "s5-2",
+          "recordedAt": "2026-12-03T17:05:00Z",
+          "student": "The Java study tracker total when there are no entries.",
+          "mentor": "Use your Computer Science A practice to test a new tracker with zero entries. Expect a total of 0 and no error, then add one 15-minute entry and expect 15. What would a failure in the first test tell you about initialization?",
+          "outcome": "answered",
+          "courseContextUsed": "Computer Science A",
+          "recalledExchanges": [
+            {
+              "id": "s5-1"
+            },
+            {
+              "id": "s3-1"
             }
           ]
         }

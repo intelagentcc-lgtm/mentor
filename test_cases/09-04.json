@@ -101,6 +101,29 @@
         "Recall both the project-related exchange and the photo framing exchange from session 1.",
         "Answer both questions in order and keep each topic’s details with that question."
       ]
+    },
+    {
+      "id": "session-4",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "How can I check the shadows near the edge before printing?"
+      ],
+      "expected": [
+        "After reopening, retrieve the matching exchange from SQLite using the new wording.",
+        "Build on a concrete detail from that exchange."
+      ]
+    },
+    {
+      "id": "session-5",
+      "profileUpdates": [],
+      "mentorQuestions": [
+        "Why is it wrong?",
+        "My reading total is zero even when I enter pages."
+      ],
+      "expected": [
+        "Ask which task the student means and one task-specific question about their evidence, prediction, or experience.",
+        "Use the clarification exchange and the saved Introduction to Computing course to give a concrete next step."
+      ]
     }
   ]
 }
